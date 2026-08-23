@@ -19,6 +19,10 @@ import { google } from "googleapis";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 
+// Safety switch. Mirrors orchestrator.py: while true, write actions are
+// described but never performed. Defaults to true.
+const DRY_RUN = (process.env.DRY_RUN ?? "true").toLowerCase() === "true";
+
 // ---------------------------------------------------------------------------
 // OAuth2 credentials
 // ---------------------------------------------------------------------------
@@ -97,6 +101,12 @@ server.tool(
     is_html: z.boolean().optional().default(false).describe("Set true if body is HTML"),
   },
   async ({ to, subject, body, cc, is_html }) => {
+    if (DRY_RUN) {
+      return {
+        content: [{ type: "text", text: JSON.stringify({ dry_run: true, message: `Would send email to ${to}: "${subject}"` }) }],
+      };
+    }
+
     try {
       const accessToken = await getAccessToken();
       const transporter = nodemailer.createTransport({

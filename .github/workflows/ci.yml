@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests · python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      # The three modules under test import only the standard library, so the
+      # suite deliberately does not install the full runtime (pandas, playwright).
+      # Keeping CI lean is what lets it finish in well under a minute.
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest
+
+      # The README claims counts (watchers, skills, MCP servers, tests). Those
+      # are factual assertions, so CI enforces them rather than trusting that
+      # whoever adds an eighth watcher remembers to edit the badge.
+      - name: README badge claims match the repo
+        if: matrix.python-version == '3.13'
+        run: python scripts/check_badges.py
+
+  reproducibility:
+    name: reproducible from a clean checkout
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install minimum runtime
+        run: pip install python-dotenv
+
+      # Guards the fix from commit 55bfcc5: the MCP config used to hardcode an
+      # absolute path to one developer's desktop, which made the repo unusable
+      # for anyone else — including its author on a second machine.
+      - name: No hardcoded developer paths
+        run: |
+          if grep -rInE 'C:\\+Users\\+[A-Za-z]|/Users/[a-z]+/Desktop|/home/[a-z]+/Desktop' \
+               --include='*.json' --include='*.py' --include='*.ps1' --include='*.sh' \
+               --include='*.js' --include='*.example' --include='*.md' . ; then
+            echo "::error::Hardcoded developer path found. Use \${AI_EMPLOYEE_ROOT} instead."
+            exit 1
+          fi
+          echo "No hardcoded paths."
+
+      - name: MCP config is valid and portable
+        run: |
+          python - <<'PY'
+          import json, sys
+          cfg = json.load(open(".mcp.json"))
+          servers = cfg["mcpServers"]
+          assert servers, "no MCP servers declared"
+          for name, s in servers.items():
+              entry = s["args"][0]
+              assert entry.startswith("${AI_EMPLOYEE_ROOT}"), \
+                  f"{name} entry point is not relocatable: {entry}"
+          print(f"{len(servers)} MCP servers, all relocatable.")
+          PY
+
+      # The README documents DRY_RUN as enforced at two layers. Two of the five
+      # servers used to ignore it entirely — including the one that sends email.
+      # This asserts the safety property the docs claim.
+      - name: Every MCP server honours DRY_RUN
+        run: |
+          python - <<'PY'
+          import pathlib, sys
+          missing = [d.name for d in sorted(pathlib.Path("mcp_servers").iterdir())
+                     if d.is_dir() and "DRY_RUN" not in (d / "index.js").read_text(encoding="utf-8")]
+          if missing:
+              print(f"::error::MCP servers ignoring DRY_RUN: {', '.join(missing)}")
+              sys.exit(1)
+          print("All MCP servers reference DRY_RUN.")
+          PY
+
+      - name: Setup checker runs on a bare checkout
+        run: python scripts/check_setup.py
+
+      - name: Demo mode seeds, serves and cleans up
+        run: |
+          python demo/seed_demo.py
+          python dashboard/server.py &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            curl -sf http://localhost:8765/api/dashboard >/dev/null && break
+            sleep 0.5
+          done
+          python - <<'PY'
+          import json, urllib.request
+          d = json.load(urllib.request.urlopen("http://localhost:8765/api/dashboard", timeout=10))
+          assert all(d["components"].values()), d["components"]
+          assert d["task_counts"]["needs_action"] == 3, d["task_counts"]
+          assert d["task_counts"]["pending_approval"] == 2, d["task_counts"]
+          assert len(d["recent_logs"]) == 10, len(d["recent_logs"])
+          print("Dashboard served seeded data correctly.")
+          PY
+          kill "$SERVER_PID" 2>/dev/null || true
+          python demo/seed_demo.py --clean
+          test -z "$(find AI_Employee_Vault -name 'demo_*.md')" \
+            || { echo "::error::--clean left demo files behind"; exit 1; }
+          echo "Demo cleanup verified."

@@ -22,6 +22,10 @@ const PERSON_URN = process.env.LINKEDIN_PERSON_URN; // e.g. "urn:li:person:ABC12
 const LINKEDIN_VERSION = "202502";
 const BASE_URL = "https://api.linkedin.com";
 
+// Safety switch. Mirrors orchestrator.py: while true, write actions are
+// described but never performed. Defaults to true.
+const DRY_RUN = (process.env.DRY_RUN ?? "true").toLowerCase() === "true";
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -81,6 +85,12 @@ server.tool(
       .describe("Post visibility"),
   },
   async ({ text, visibility }) => {
+    if (DRY_RUN) {
+      return {
+        content: [{ type: "text", text: JSON.stringify({ dry_run: true, visibility, message: `Would post to LinkedIn: "${text.slice(0, 80)}"` }) }],
+      };
+    }
+
     try {
       const authorUrn = await resolvePersonUrn();
       const payload = {

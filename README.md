@@ -314,18 +314,18 @@ AI_Employe/
 
 ---
 
-## Silver Tier Checklist
+## What's Included
 
-| Requirement | Status |
-|-------------|--------|
-| Two or more Watcher scripts | ✅ Gmail + WhatsApp + LinkedIn + Filesystem |
-| Automatically Post on LinkedIn | ✅ `/post-linkedin` skill + LinkedIn MCP |
-| Claude reasoning loop → Plan.md | ✅ `/create-plan` skill + orchestrator |
-| One working MCP server | ✅ Email MCP + LinkedIn MCP |
-| Human-in-the-loop approval | ✅ Pending_Approval → Approved → Dispatch |
-| Basic scheduling | ✅ PM2 + Windows Task Scheduler |
-| All AI as Agent Skills | ✅ 7 skills in `.claude/commands/` |
-| Dashboard UI | ✅ `dashboard/server.py` + `dashboard/index.html` |
+| Capability | How |
+|---|---|
+| Perception across four channels | Gmail · WhatsApp · LinkedIn · filesystem watchers, all inheriting `base_watcher.py` |
+| Autonomous LinkedIn posting | `/post-linkedin` skill routed through the LinkedIn MCP server |
+| Reasoning loop that produces a plan | `/create-plan` turns a task into `PLAN_*.md` the orchestrator can act on |
+| Two MCP servers | `email_mcp` and `linkedin_mcp`, each isolated with only its own credentials |
+| Human-in-the-loop approval | `Pending_Approval` -> `Approved` -> dispatch; nothing sends without a file move |
+| Scheduling | PM2 ecosystem, Windows Task Scheduler, and cron |
+| Every capability as an agent skill | 7 skills in `.claude/commands/` |
+| Dashboard | `dashboard/server.py` reads the vault directly — no database |
 
 ---
 
@@ -359,17 +359,31 @@ Actions that ALWAYS require approval:
 
 ---
 
-## Tier Status
+## Where This Sits
 
-| Tier | Status | Key Feature |
-|------|--------|-------------|
-| Bronze | ✅ Complete | Vault + Watchers + Claude reads/writes |
-| **Silver** | **✅ Complete** | **WhatsApp + LinkedIn + MCP + HITL + Dashboard** |
-| Gold | Planned | Odoo ERP + Finance Watcher + Ralph Wiggum hook |
-| Platinum | Future | Cloud 24/7 + Cloud/Local split |
+Four capability tiers, built in order. Each one is a working system on its own, not a
+stage of an unfinished one.
+
+| Tier | Scope | Status |
+|---|---|---|
+| Bronze | Vault + watchers + Claude reading and writing markdown | shipped |
+| **Silver** *(this repo)* | 4 watchers · 2 MCP servers · HITL approval · dashboard | shipped |
+| [Gold](https://github.com/SirHamza/gold-tier) | 7 watchers · 5 MCP servers · Odoo ERP · audit logging · retry + graceful degradation | shipped |
+| Platinum | Cloud/local split, always-on hosting, agent-to-agent delegation | not started |
+
+Silver is the smaller surface: the same architecture, the same approval gate, and the
+same markdown-as-memory model, with four integrations instead of seven. Start here if
+you want to understand the design; move to Gold to see how it holds under load.
 
 ---
 
-## Submission
-**Tier:** Silver
-Submit to: https://forms.gle/JR9T1SJq5rmQyGkGA
+## Author
+
+**Hamza Saifuddin** — AI Architect · Agentic Systems · Karachi, PK
+
+[Portfolio](https://hamzasaifuddin.vercel.app) ·
+[GitHub](https://github.com/SirHamza) ·
+[LinkedIn](https://www.linkedin.com/in/hamza-saifuddin-9345142ba/) ·
+[hamzasaifuddinh@gmail.com](mailto:hamzasaifuddinh@gmail.com)
+
+Licensed under [MIT](LICENSE) — use it, fork it, build on it.

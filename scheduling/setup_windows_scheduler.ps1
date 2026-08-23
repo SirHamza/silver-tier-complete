@@ -22,7 +22,9 @@ $ErrorActionPreference = "Stop"
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-$ProjectRoot = "C:\Users\HAMZA\Desktop\AI_Employe"
+# Resolve the project root from this script's own location, so the
+# scheduler works wherever the repo is cloned.
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $VaultPath   = "$ProjectRoot\AI_Employee_Vault"
 $LogDir      = "$ProjectRoot\logs"
 $ClaudeExe   = (Get-Command claude -ErrorAction SilentlyContinue)?.Source

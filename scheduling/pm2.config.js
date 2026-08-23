@@ -9,7 +9,10 @@
  *   pm2 startup           # register PM2 as system service
  */
 
-const ROOT = "C:\\Users\\HAMZA\\Desktop\\AI_Employe";
+// Resolve the project root from this file's own location, so PM2 works
+// wherever the repo is cloned. Override with AI_EMPLOYEE_ROOT if needed.
+const path = require("path");
+const ROOT = process.env.AI_EMPLOYEE_ROOT || path.resolve(__dirname, "..");
 
 module.exports = {
   apps: [
